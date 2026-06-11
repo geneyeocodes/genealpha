@@ -1,13 +1,24 @@
 """
 API endpoints for managing and running strategy scripts.
+Backtest and optimization logic delegated to the services layer.
 """
 
-import pandas as pd
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
-from typing import Optional, Any, Dict
-from ..scripts.base import registry as get_registry, get_script, list_scripts
+from typing import Optional
+from ..scripts.base import get_script, list_scripts
 from ..scripts.runner import run_backtest
+from ..core.datafeed import fetch_historical_data
+from ..services.backtesting import (
+    simulate_portfolio,
+    compute_metrics,
+    compute_composite_score,
+)
+from ..services.optimization import (
+    build_trial_params,
+    run_study,
+    format_optimization_result,
+)
 
 router = APIRouter()
 
@@ -56,6 +67,11 @@ class ScriptOptimizeResponse(BaseModel):
     top_results: list
 
 
+# ──────────────────────────────────────────────
+#  Endpoints
+# ──────────────────────────────────────────────
+
+
 @router.get("/", response_model=list[ScriptInfoResponse])
 async def list_all_scripts():
     """List all registered strategy scripts."""
@@ -67,10 +83,7 @@ async def get_script_info(script_name: str):
     """Get details of a specific strategy script."""
     spec = get_script(script_name)
     if not spec:
-        raise HTTPException(
-            status_code=404,
-            detail=f"Script '{script_name}' not found",
-        )
+        raise HTTPException(status_code=404, detail=f"Script '{script_name}' not found")
     return ScriptInfoResponse(
         name=spec.name,
         description=spec.description,
@@ -101,32 +114,18 @@ async def run_strategy_script(data: ScriptRunRequest):
 @router.post("/optimize", response_model=ScriptOptimizeResponse)
 async def optimize_strategy_script(data: ScriptOptimizeRequest):
     """Run hyperparameter optimization on a strategy script."""
-    import optuna
-    from ..core.datafeed import fetch_historical_data
-
     spec = get_script(data.script_name)
     if not spec:
         raise HTTPException(status_code=404, detail=f"Script '{data.script_name}' not found")
 
-    # Fetch data once (all trials share the same data)
     df = fetch_historical_data(data.symbol, "2020-01-01", "2024-12-31")
     if df is None or df.empty:
         raise HTTPException(status_code=400, detail=f"No data for {data.symbol}")
 
-    results = []
+    trial_results: list[dict] = []
 
     def objective(trial):
-        params = {}
-        for pname, pspec in spec.params.items():
-            ptype = pspec.get("type", "int")
-            pmin = pspec.get("min", 0)
-            pmax = pspec.get("max", 100)
-            if ptype == "int":
-                params[pname] = trial.suggest_int(pname, int(pmin), int(pmax))
-            else:
-                params[pname] = trial.suggest_float(pname, float(pmin), float(pmax))
-
-        # Run strategy
+        params = build_trial_params(trial, spec.params)
         try:
             sig_result = spec.run_func(df, params)
             entries = sig_result.get("entries")
@@ -134,75 +133,40 @@ async def optimize_strategy_script(data: ScriptOptimizeRequest):
             if entries is None or exits is None:
                 return -999.0
 
-            import vectorbt as vbt
-
-            portfolio = vbt.Portfolio.from_signals(
+            portfolio = simulate_portfolio(
                 df["close"],
                 entries=entries,
                 exits=exits,
-                init_cash=data.initial_capital,
-                size=0.95,
-                size_type="percent",
-                freq="d",
+                initial_capital=data.initial_capital,
             )
+            metrics = compute_metrics(portfolio, data.initial_capital)
+            score = compute_composite_score(metrics)
 
-            # Compute all metrics manually from equity curve
-            equity_curve = portfolio.value()
-            daily_returns = equity_curve.pct_change().dropna()
-            total_pnl = float((equity_curve.iloc[-1] / data.initial_capital - 1) * 100)
-            peak = equity_curve.cummax()
-            dd = ((equity_curve - peak) / peak) * 100
-            max_dd = float(dd.min())
-            sharpe = (
-                float(daily_returns.mean() / daily_returns.std() * (252**0.5))
-                if len(daily_returns) > 0 and daily_returns.std() > 0
-                else 0.0
-            )
-
-            _trades_obj = portfolio.trades() if callable(portfolio.trades) else portfolio.trades
-            _trades_records = getattr(_trades_obj, "records_readable", None)
-            trades_df = (
-                _trades_records if _trades_records is not None else pd.DataFrame(getattr(_trades_obj, "records", []))
-            )
-
-            win_rate = (len(trades_df[trades_df["PnL"] > 0]) / max(len(trades_df), 1)) * 100
-
-            # Composite: 40% Sharpe + 25% Return - 20% DD + 15% Win Rate
-            score = (
-                0.40 * (max(0, min(sharpe / 5.0, 1.0)))
-                + 0.25 * (max(0, min(total_pnl / 200.0, 1.0)))
-                - 0.20 * (max(0, min(max_dd / 50.0, 1.0)))
-                + 0.15 * (win_rate / 100.0)
-            )
-
-            results.append(
+            trial_results.append(
                 {
                     "params": dict(params),
                     "composite_score": round(score, 4),
-                    "total_pnl": round(total_pnl, 2),
-                    "max_drawdown": round(float(max_dd), 2),
-                    "sharpe_ratio": round(float(sharpe), 2),
-                    "win_rate": round(win_rate, 2),
-                    "total_trades": len(trades_df),
-                    "profitable_trades": len(trades_df[trades_df["PnL"] > 0]),
+                    "total_pnl": metrics["total_pnl"],
+                    "max_drawdown": metrics["max_drawdown"],
+                    "sharpe_ratio": metrics["sharpe_ratio"],
+                    "win_rate": metrics["win_rate"],
+                    "total_trades": metrics["total_trades"],
+                    "profitable_trades": metrics["profitable_trades"],
+                    "profit_factor": metrics["profit_factor"],
                 }
             )
             return score
-
         except Exception:
             return -999.0
 
-    study = optuna.create_study(direction="maximize", sampler=optuna.samplers.TPESampler())
-    study.optimize(objective, n_trials=data.total_trials, show_progress_bar=False)
+    study = run_study(objective, n_trials=data.total_trials)
+    result = format_optimization_result(study, trial_results)
 
-    results.sort(key=lambda r: r.get("composite_score", 0), reverse=True)
-
-    best_result = results[0] if results else {}
     return ScriptOptimizeResponse(
-        best_params=best_result.get("params", {}),
-        best_total_pnl=best_result.get("total_pnl", 0),
-        best_max_drawdown=best_result.get("max_drawdown", 0),
-        best_profitable_trades=best_result.get("profitable_trades", 0),
-        best_profit_factor=best_result.get("profit_factor"),
-        top_results=results[:20],
+        best_params=result["best_params"],
+        best_total_pnl=result["best_total_pnl"],
+        best_max_drawdown=result["best_max_drawdown"],
+        best_profitable_trades=result["best_profitable_trades"],
+        best_profit_factor=result["best_profit_factor"],
+        top_results=result["top_results"],
     )

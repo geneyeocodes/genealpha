@@ -11,9 +11,10 @@ backend/
 ├── api/
 │   ├── router.py           # Mounts all sub-routers under /api/v1
 │   ├── bots.py             # CRUD for bot instances
-│   ├── strategies.py       # Strategy config schema, indicators, inline backtest
-│   ├── backtest.py         # Runs historical backtests (symbol + date range)
-│   ├── optimize.py         # Triggers hyperparameter optimization
+│   ├── scripts.py          # Strategy script management, backtest & optimize endpoints
+│   ├── backtest.py         # List / retrieve persisted BacktestResult records
+│   ├── dashboard.py        # Aggregate dashboard summary stats
+│   ├── extract.py          # Parse & register AI-generated strategy scripts
 │   └── ws.py               # WebSocket for real-time status
 ├── core/
 │   ├── config.py           # Pydantic Settings loaded from .env
@@ -22,18 +23,17 @@ backend/
 │   ├── schemas.py          # Pydantic request/response models
 │   ├── datafeed.py         # yFinance wrappers (historical, intraday, price)
 │   └── ibkr.py             # IBKRConnector — connect, place orders, positions
-├── strategies/
-│   ├── __init__.py         # Exports: StrategyConfig, Condition, StrategyEngine, etc.
-│   ├── config_schema.py    # Pydantic models: StrategyConfig, Condition, IndicatorRef, StopLoss, etc.
-│   └── engine.py           # StrategyEngine — signal generation, backtesting, indicator computation
-├── extractor/
-│   ├── llm_client.py       # Sends trading idea to Claude or GPT, parses JSON
-│   ├── parser.py           # Validates and wraps into ExtractResponse
-│   ├── pdf_extractor.py    # Extracts text from PDFs via PyMuPDF
-│   └── youtube_extractor.py# Extracts YouTube transcripts
-└── optimizer/
-    ├── search_space.py     # Optuna parameter ranges per strategy
-    └── optimizer.py        # Runs Optuna study, calls StrategyEngine.backtest() as objective
+├── scripts/
+│   ├── base.py             # StrategySpec dataclass, @strategy_spec decorator, registry
+│   ├── runner.py           # run_backtest() — fetches data, runs script, computes metrics
+│   ├── sma_crossover.py    # Example: SMA crossover strategy
+│   ├── rsi_reversal.py     # Example: RSI mean-reversion strategy
+│   └── ...                 # User-registered scripts (generated via /extract)
+└── services/
+    ├── backtesting.py      # Portfolio simulation, metrics computation, composite scoring
+    ├── optimization.py     # Optuna study orchestration, param suggestion, result formatting
+    └── dashboard.py        # Dashboard aggregation queries (P&L, drawdown, positions)
+
 ```
 
 
