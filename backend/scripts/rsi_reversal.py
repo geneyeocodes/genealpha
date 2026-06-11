@@ -12,6 +12,8 @@ from .base import strategy_spec
 @strategy_spec(
     name="RSI Reversal",
     description="Buy RSI oversold bounces, sell on overbought",
+    category="Mean Reversion",
+    tags=["RSI", "Oversold", "Reversal", "Contrarian"],
     params={
         "rsi_period": {
             "type": "int",

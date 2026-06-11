@@ -12,6 +12,8 @@ from .base import strategy_spec
 @strategy_spec(
     name="SMA Crossover",
     description="SMA crossover strategy with RSI confirmation filter",
+    category="Trend Following",
+    tags=["SMA", "RSI", "Trend", "Momentum"],
     params={
         "fast_period": {
             "type": "int",

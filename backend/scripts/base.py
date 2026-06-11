@@ -21,6 +21,8 @@ class StrategySpec:
     params: Dict[str, Dict[str, Any]]  # param_name -> {type, min, max, default}
     run_func: Callable  # run(data: pd.DataFrame, params: dict) -> dict
     source_code: str = ""
+    category: str = ""  # NEW: e.g. "Trend Following", "Mean Reversion"
+    tags: list[str] = field(default_factory=list)  # NEW: for filtering
 
     @property
     def param_names(self) -> list[str]:
@@ -31,15 +33,14 @@ def strategy_spec(
     name: str,
     description: str = "",
     params: Optional[Dict[str, Dict[str, Any]]] = None,
+    category: str = "",
+    tags: Optional[list[str]] = None,
 ) -> Callable:
     """
     Decorator that registers a strategy function as a StrategySpec.
 
     Usage:
-        @strategy_spec(name="SMA Crossover", params={
-            "fast_period": {"type": "int", "min": 5, "max": 50, "default": 20},
-            "slow_period": {"type": "int", "min": 50, "max": 200, "default": 50},
-        })
+        @strategy_spec(name="SMA Crossover", category="Trend Following", tags=["SMA", "RSI", "Trend"], params={...})
         def sma_crossover(data, params):
             ...
     """
@@ -53,6 +54,8 @@ def strategy_spec(
             params=params or {},
             run_func=func,
             source_code=inspect.getsource(func),
+            category=category,
+            tags=tags or [],
         )
         _registry[name] = spec
         return func
@@ -78,6 +81,8 @@ def list_scripts() -> list[dict]:
             "description": spec.description,
             "params": spec.params,
             "param_count": len(spec.params),
+            "category": spec.category,
+            "tags": spec.tags,
         }
         for spec in _registry.values()
     ]

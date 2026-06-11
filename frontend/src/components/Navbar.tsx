@@ -8,7 +8,7 @@ interface NavbarProps {
 
 const tabs: { id: PageTab; label: string }[] = [
   { id: "dashboard", label: "Dashboard" },
-  { id: "idea", label: "Idea" },
+  { id: "strategies", label: "Strategies" },
   { id: "optimize", label: "Optimize" },
   { id: "deploy", label: "Deploy" },
 ];

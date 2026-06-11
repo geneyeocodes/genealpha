@@ -71,6 +71,11 @@ export interface StrategyScript {
   description: string;
   params: Record<string, ScriptParamSpec>;
   param_count: number;
+  category?: string;
+  tags?: string[];
+  entry_logic?: string;
+  exit_logic?: string;
+  market_conditions?: string;
 }
 
 export interface ScriptParamSpec {
@@ -88,4 +93,4 @@ export interface ExtractResponse {
   source_code: string;
 }
 
-export type PageTab = "dashboard" | "idea" | "optimize" | "deploy";
+export type PageTab = "dashboard" | "strategies" | "optimize" | "deploy";

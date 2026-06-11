@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import type { PageTab } from "./types";
 import Navbar from "./components/Navbar";
 import Dashboard from "./pages/Dashboard";
-import Idea from "./pages/Idea";
+import Strategies from "./pages/Strategies";
 import Optimize from "./pages/Optimize";
 import Deploy from "./pages/Deploy";
 
@@ -62,10 +62,10 @@ function App() {
             <Dashboard onNavigate={handleNavigate} />
           </div>
         );
-      case "idea":
+      case "strategies":
         return (
           <div key={transitionKey} className={className}>
-            <Idea onOptimize={handleOptimize} onNavigate={handleNavigate} />
+            <Strategies onOptimize={handleOptimize} onNavigate={handleNavigate} />
           </div>
         );
       case "optimize":
