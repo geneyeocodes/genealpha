@@ -78,32 +78,48 @@ class BacktestResponse(BaseModel):
     model_config = {"from_attributes": True}
 
 
-class OptimizationRequest(BaseModel):
-    bot_id: str
-    total_trials: int = 100
+# ─── Script schemas (moved from api/scripts.py) ───
 
 
-class OptimizationResponse(BaseModel):
-    id: str
-    bot_id: str
-    total_trials: Optional[int]
-    best_params: Optional[dict]
-    best_total_pnl: Optional[float]
-    best_max_drawdown: Optional[float]
-    best_profitable_trades: Optional[int]
-    best_profit_factor: Optional[float]
-    results: Optional[Any]
-    created_at: datetime
-
-    model_config = {"from_attributes": True}
-
-
-class ExtractRequest(BaseModel):
-    text: str
-
-
-class ExtractResponse(BaseModel):
-    script_name: str
-    param_count: int
+class ScriptInfoResponse(BaseModel):
+    name: str
+    description: str
     params: dict
-    source_code: str
+    param_count: int
+
+
+class ScriptRunRequest(BaseModel):
+    script_name: str
+    params: dict = {}
+    symbol: str = "SPY"
+    start_date: str = "2020-01-01"
+    end_date: str = "2024-12-31"
+    initial_capital: float = 10000.0
+
+
+class ScriptRunResponse(BaseModel):
+    total_pnl: float
+    max_drawdown: float
+    profitable_trades: int
+    total_trades: int
+    profit_factor: Optional[float] = None
+    sharpe_ratio: float = 0
+    final_capital: float = 0
+    equity_curve: list = []
+    trades: list = []
+
+
+class ScriptOptimizeRequest(BaseModel):
+    script_name: str
+    symbol: str = "SPY"
+    total_trials: int = 100
+    initial_capital: float = 10000.0
+
+
+class ScriptOptimizeResponse(BaseModel):
+    best_params: dict
+    best_total_pnl: float
+    best_max_drawdown: float
+    best_profitable_trades: int
+    best_profit_factor: Optional[float] = None
+    top_results: list

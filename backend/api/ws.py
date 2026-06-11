@@ -1,31 +1,7 @@
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+from ..core.ws_manager import manager
 
 router = APIRouter()
-
-
-class ConnectionManager:
-    def __init__(self):
-        self.active_connections: list[WebSocket] = []
-
-    async def connect(self, ws: WebSocket):
-        await ws.accept()
-        self.active_connections.append(ws)
-
-    def disconnect(self, ws: WebSocket):
-        self.active_connections.remove(ws)
-
-    async def broadcast(self, message: dict):
-        stale = []
-        for conn in self.active_connections:
-            try:
-                await conn.send_json(message)
-            except Exception:
-                stale.append(conn)
-        for s in stale:
-            self.active_connections.remove(s)
-
-
-manager = ConnectionManager()
 
 
 @router.websocket("/live")

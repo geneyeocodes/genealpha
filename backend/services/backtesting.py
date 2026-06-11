@@ -1,5 +1,5 @@
 """
-Shared backtesting utilities extracted from API handlers.
+Shared backtesting utilities.
 Contains metrics computation, portfolio simulation, and result formatting.
 """
 
@@ -13,7 +13,7 @@ def simulate_portfolio(
     entries: pd.Series,
     exits: pd.Series,
     initial_capital: float = 10000.0,
-) -> "vbt.Portfolio":
+) -> vbt.Portfolio:
     """Run a vectorbt portfolio simulation from entry/exit signals."""
     return vbt.Portfolio.from_signals(
         close,
@@ -27,7 +27,7 @@ def simulate_portfolio(
 
 
 def compute_metrics(
-    portfolio: "vbt.Portfolio",
+    portfolio: vbt.Portfolio,
     initial_capital: float,
 ) -> dict:
     """
@@ -77,7 +77,7 @@ def compute_metrics(
         for _, row in trades_df.iterrows():
             rec = {c: row[c] for c in cols}
             for k, v in rec.items():
-                if isinstance(v, (pd.Timestamp, pd._libs.tslibs.timestamps.Timestamp)):
+                if isinstance(v, pd.Timestamp):
                     rec[k] = str(v)
                 elif isinstance(v, (pd.Series, pd.Index)):
                     rec[k] = str(v)

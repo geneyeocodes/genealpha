@@ -14,8 +14,8 @@ from .models import Bot, BotStatus, Trade
 from .datafeed import fetch_historical_data
 from .ibkr import IBKRConnector
 from ..scripts.base import get_script
-from ..scripts.runner import run_backtest
-from ..api.ws import manager as ws_manager
+from ..services.backtesting import simulate_portfolio, compute_metrics
+from .ws_manager import manager as ws_manager
 
 logger = logging.getLogger(__name__)
 
@@ -82,6 +82,7 @@ class BotRuntimeManager:
                     df = fetch_historical_data(bot.symbol, start, end)
 
                     last_price = 0.0
+                    signal = None
                     if df is not None and not df.empty:
                         # Run the script
                         result = spec.run_func(df, bot.script_params or {})
@@ -95,27 +96,15 @@ class BotRuntimeManager:
                             last_price = float(df["close"].iloc[-1])
 
                             if latest_entry:
-                                # Entry signal
                                 quantity = self._calc_quantity(bot, last_price)
                                 if quantity > 0:
-                                    side = "BUY"
-                                    await self._place_order(bot, side, quantity, last_price)
+                                    await self._place_order(bot, "BUY", quantity, last_price)
                                     signal = "buy"
-                                else:
-                                    signal = None
                             elif latest_exit:
-                                # Exit signal
                                 quantity = self._calc_quantity(bot, last_price)
                                 if quantity > 0:
-                                    side = "SELL"
-                                    await self._place_order(bot, side, quantity, last_price)
+                                    await self._place_order(bot, "SELL", quantity, last_price)
                                     signal = "sell"
-                                else:
-                                    signal = None
-                            else:
-                                signal = None
-                        else:
-                            signal = None
 
                         # Broadcast via WebSocket
                         await ws_manager.broadcast(
