@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import type { Bot, DashboardSummary, PageTab } from "../types";
-import { apiGet, apiPost } from "../api/client";
+import { apiGet, apiPost, apiDelete } from "../api/client";
 import MetricCard from "../components/MetricCard";
 import BotTable from "../components/BotTable";
 
@@ -43,6 +43,15 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
       fetchData();
     } catch (e) {
       console.error("Stop failed:", e);
+    }
+  };
+
+  const handleRemove = async (id: string) => {
+    try {
+      await apiDelete(`/bots/${id}`);
+      fetchData();
+    } catch (e) {
+      console.error("Remove failed:", e);
     }
   };
 
@@ -121,7 +130,7 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
       </div>
 
       <div className="bg-dark-800 border border-dark-600 rounded-xl overflow-hidden">
-        <BotTable bots={bots} onStop={handleStop} onView={handleView} onDeploy={handleDeploy} />
+        <BotTable bots={bots} onStop={handleStop} onView={handleView} onDeploy={handleDeploy} onRemove={handleRemove} />
       </div>
 
       {showCreateForm && (
