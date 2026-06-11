@@ -1,5 +1,5 @@
 from fastapi import APIRouter
-from . import bots, strategies, backtest, optimize, ws, scripts, extract
+from . import bots, strategies, backtest, optimize, ws, scripts, extract, dashboard
 
 api_router = APIRouter(prefix="/api/v1")
 
@@ -10,3 +10,4 @@ api_router.include_router(strategies.router, prefix="/strategies", tags=["Strate
 api_router.include_router(backtest.router, prefix="/backtest", tags=["Backtest"])
 api_router.include_router(optimize.router, prefix="/optimize", tags=["Optimize"])
 api_router.include_router(ws.router, prefix="/ws", tags=["WebSocket"])
+api_router.include_router(dashboard.router, prefix="/dashboard", tags=["Dashboard"])

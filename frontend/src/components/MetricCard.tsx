@@ -14,7 +14,7 @@ const colorMap = {
   purple: { text: "text-[#a78bfa]", border: "border-[#a78bfa]/20", glow: "shadow-[0_0_12px_#a78bfa20]", icon: "M13,2 L3,14 H12 L11,22 L21,10 H12Z" },
 };
 
-const defaultSparkline = [40, 35, 50, 45, 55, 48, 60, 55, 65, 58, 70, 65];
+// const defaultSparkline = [40, 35, 50, 45, 55, 48, 60, 55, 65, 58, 70, 65];
 
 function Sparkline({ data, color }: { data: number[]; color: string }) {
   const w = 80,
@@ -36,7 +36,7 @@ function Sparkline({ data, color }: { data: number[]; color: string }) {
   );
 }
 
-export default function MetricCard({ label, value, sub, color }: MetricCardProps) {
+export default function MetricCard({ label, value, sub, color, sparklineData }: MetricCardProps) {
   const c = colorMap[color];
   return (
     <div className={`relative bg-linear-to-br from-dark-800 to-dark-750 border ${c.border} rounded-xl p-3.5 hover:${c.glow} transition-all duration-300 group cursor-default overflow-hidden`}>
@@ -57,7 +57,7 @@ export default function MetricCard({ label, value, sub, color }: MetricCardProps
           <div className={`font-['JetBrains_Mono'] text-xl font-semibold ${c.text}`}>{value}</div>
           <div className="text-[10px] text-muted mt-0.5">{sub}</div>
         </div>
-        <Sparkline data={defaultSparkline} color={c.text.replace("text-[", "").replace("]", "")} />
+        {sparklineData && sparklineData.length > 1 && <Sparkline data={sparklineData} color={c.text.replace("text-[", "").replace("]", "")} />}
       </div>
     </div>
   );

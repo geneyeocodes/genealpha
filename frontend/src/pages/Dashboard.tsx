@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import type { Bot, PageTab } from "../types";
+import type { Bot, DashboardSummary, PageTab } from "../types";
 import { apiGet, apiPost } from "../api/client";
 import MetricCard from "../components/MetricCard";
 import BotTable from "../components/BotTable";
@@ -8,22 +8,31 @@ interface DashboardProps {
   onNavigate: (tab: PageTab, botId?: string) => void;
 }
 
+function formatPnl(value: number): string {
+  const sign = value >= 0 ? "+" : "";
+  return `${sign}$${value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
 export default function Dashboard({ onNavigate }: DashboardProps) {
   const [bots, setBots] = useState<Bot[]>([]);
+  const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
   const [formName, setFormName] = useState("");
   const [formSymbol, setFormSymbol] = useState("SPY");
 
-  const fetchBots = () => {
+  const fetchData = () => {
     apiGet<Bot[]>("/bots")
       .then(setBots)
+      .catch(() => {});
+    apiGet<DashboardSummary>("/dashboard/summary")
+      .then(setSummary)
       .catch(() => {});
   };
 
   useEffect(() => {
-    fetchBots();
+    fetchData();
   }, []);
 
   const running = bots.filter((b) => b.status === "running").length;
@@ -31,7 +40,7 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
   const handleStop = async (id: string) => {
     try {
       await apiPost(`/bots/${id}/stop`);
-      fetchBots();
+      fetchData();
     } catch (e) {
       console.error("Stop failed:", e);
     }
@@ -73,6 +82,15 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
     }
   };
 
+  const pnlValue = summary ? formatPnl(summary.total_pnl_today) : "—";
+  const pnlSub = summary ? `↑ ${summary.profitable_bots_today} bot${summary.profitable_bots_today !== 1 ? "s" : ""} profitable` : "Loading...";
+
+  const positionsValue = summary ? String(summary.open_positions) : "—";
+  const positionsSub = summary ? `Across ${summary.open_positions_symbols} symbol${summary.open_positions_symbols !== 1 ? "s" : ""}` : "Loading...";
+
+  const drawdownValue = summary ? `${summary.max_drawdown.toFixed(1)}%` : "—";
+  const drawdownSub = summary ? `Max allowed: ${summary.max_allowed_drawdown.toFixed(0)}%` : "Loading...";
+
   return (
     <div>
       <div className="flex items-center justify-between mb-4">
@@ -84,17 +102,17 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
           <button onClick={() => setShowCreateForm(true)} className="text-[10px] font-medium px-2.5 py-1.5 rounded-lg border border-accent bg-[#22d3a518] text-accent hover:bg-accent-dim transition-all">
             + Create Bot
           </button>
-          <button onClick={fetchBots} className="text-[10px] font-medium px-2.5 py-1.5 rounded-lg border border-[#3a4570] bg-dark-700 text-text-dim hover:text-text transition-all">
+          <button onClick={fetchData} className="text-[10px] font-medium px-2.5 py-1.5 rounded-lg border border-[#3a4570] bg-dark-700 text-text-dim hover:text-text transition-all">
             ⟳ Refresh
           </button>
         </div>
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-4">
-        <MetricCard label="Total P&L Today" value="+$1,847" sub="↑ 3 bots profitable" color="green" />
+        <MetricCard label="Total P&L Today" value={pnlValue} sub={pnlSub} color="green" sparklineData={summary?.pnl_sparkline} />
         <MetricCard label="Active Bots" value={`${running}`} sub={`${bots.length} total configured`} color="blue" />
-        <MetricCard label="Open Positions" value="11" sub="Across 6 symbols" color="amber" />
-        <MetricCard label="Drawdown" value="-2.1%" sub="Max allowed: 5%" color="red" />
+        <MetricCard label="Open Positions" value={positionsValue} sub={positionsSub} color="amber" />
+        <MetricCard label="Drawdown" value={drawdownValue} sub={drawdownSub} color="red" sparklineData={summary?.drawdown_sparkline} />
       </div>
 
       <div className="flex items-center gap-2 mb-2">

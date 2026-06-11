@@ -6,11 +6,7 @@ strategy script that gets registered in the scripts module.
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
-from ..scripts.base import registry as get_registry
-from ..scripts import runner
 import importlib
-import inspect
-import textwrap
 import ast
 import os
 

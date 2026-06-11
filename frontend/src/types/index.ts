@@ -93,4 +93,15 @@ export interface ExtractResponse {
   source_code: string;
 }
 
+export interface DashboardSummary {
+  total_pnl_today: number;
+  profitable_bots_today: number;
+  open_positions: number;
+  open_positions_symbols: number;
+  max_drawdown: number;
+  max_allowed_drawdown: number;
+  pnl_sparkline: number[];
+  drawdown_sparkline: number[];
+}
+
 export type PageTab = "dashboard" | "strategies" | "optimize" | "deploy";
