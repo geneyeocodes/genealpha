@@ -60,13 +60,11 @@ export default function Strategies({ onOptimize, onNavigate }: StrategiesProps) 
   const [deployError, setDeployError] = useState<string | null>(null);
   const [showDetails, setShowDetails] = useState(false);
 
-  const apiBase = import.meta.env.VITE_API_BASE || "http://localhost:8000/api/v1";
-
   useEffect(() => {
-    apiGet<{ scripts: StrategyScript[] }>("/strategies/scripts")
+    apiGet<StrategyScript[]>("/scripts")
       .then((data) => {
-        setAvailableScripts(data.scripts);
-        if (data.scripts.length > 0) setSelectedScript(data.scripts[0].name);
+        setAvailableScripts(data);
+        if (data.length > 0) setSelectedScript(data[0].name);
       })
       .catch(() => {});
   }, []);
@@ -96,23 +94,14 @@ export default function Strategies({ onOptimize, onNavigate }: StrategiesProps) 
     const endDate = new Date().toISOString().split("T")[0];
     const startDate = new Date(Date.now() - 20 * 365 * 24 * 60 * 60 * 1000).toISOString().split("T")[0];
     try {
-      const res = await fetch(`${apiBase}/strategies/backtest`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          script_name: selectedScript,
-          params: paramValues,
-          symbol: "SPY",
-          start_date: startDate,
-          end_date: endDate,
-          initial_capital: 10000,
-        }),
+      const result = await apiPost<BacktestResult>("/scripts/run", {
+        script_name: selectedScript,
+        params: paramValues,
+        symbol: "SPY",
+        start_date: startDate,
+        end_date: endDate,
+        initial_capital: 10000,
       });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({ detail: res.statusText }));
-        throw new Error(err.detail || "Backtest failed");
-      }
-      const result: BacktestResult = await res.json();
       setBacktestResult(result);
     } catch (e) {
       setBacktestError(e instanceof Error ? e.message : "Backtest failed");

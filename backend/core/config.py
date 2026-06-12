@@ -8,6 +8,7 @@ class Settings(BaseSettings):
     database_url: str = Field(default="")
     ibkr_host: str = Field(default="")
     ibkr_port: int = Field(default=0)
+    paper_initial_balance: float = Field(default=100000.0)
 
     model_config = {
         "env_file": Path(__file__).resolve().parent.parent / ".env",

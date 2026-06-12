@@ -104,4 +104,20 @@ export interface DashboardSummary {
   drawdown_sparkline: number[];
 }
 
+export interface PaperPosition {
+  symbol: string;
+  quantity: number;
+  avg_entry_price: number;
+}
+
+export interface PaperPortfolioState {
+  bot_id: string;
+  initial_balance: number;
+  cash_balance: number;
+  total_equity: number;
+  open_positions: PaperPosition[];
+  realized_pnl: number;
+  total_trades: number;
+}
+
 export type PageTab = "dashboard" | "strategies" | "optimize" | "deploy";

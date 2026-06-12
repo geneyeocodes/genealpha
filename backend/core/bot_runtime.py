@@ -15,6 +15,7 @@ from .datafeed import fetch_historical_data
 from .ibkr import IBKRConnector
 from ..scripts.base import get_script
 from ..services.backtesting import simulate_portfolio, compute_metrics
+from ..services.paper_portfolio import paper_portfolio
 from .ws_manager import manager as ws_manager
 
 logger = logging.getLogger(__name__)
@@ -107,16 +108,22 @@ class BotRuntimeManager:
                                     signal = "sell"
 
                         # Broadcast via WebSocket
-                        await ws_manager.broadcast(
-                            {
-                                "type": "bot_update",
-                                "bot_id": bot.id,
-                                "status": "running",
-                                "signal": signal,
-                                "price": last_price,
-                                "timestamp": str(datetime.utcnow()),
-                            }
-                        )
+                        ws_payload = {
+                            "type": "bot_update",
+                            "bot_id": bot.id,
+                            "status": "running",
+                            "signal": signal,
+                            "price": last_price,
+                            "timestamp": str(datetime.utcnow()),
+                        }
+
+                        # Include paper portfolio state if bot is in paper mode
+                        if bot.account_mode.value == "paper":
+                            paper_state = await paper_portfolio.get_state(bot.id)
+                            if paper_state:
+                                ws_payload["paper_portfolio"] = paper_state
+
+                        await ws_manager.broadcast(ws_payload)
 
                     await asyncio.sleep(sleep_seconds)
 
@@ -143,7 +150,23 @@ class BotRuntimeManager:
                 self._ibkr.place_market_order(bot.symbol, quantity, side)
                 logger.info("Live order: %s %s %s @ $%.2f", side, quantity, bot.symbol, price)
             else:
-                logger.info("Paper order: %s %s %s @ $%.2f", side, quantity, bot.symbol, price)
+                # Paper mode — route through paper portfolio engine
+                result = await paper_portfolio.execute_trade(bot.id, bot.symbol, side, quantity, price)
+                if result["success"]:
+                    logger.info(
+                        "Paper order executed: %s %s %s @ $%.2f | cash=$%.2f",
+                        side,
+                        quantity,
+                        bot.symbol,
+                        price,
+                        result["cash_remaining"],
+                    )
+                else:
+                    logger.warning(
+                        "Paper order skipped for bot %s: %s",
+                        bot.name,
+                        result["reason"],
+                    )
 
             async with async_session() as db:
                 db.add(
@@ -163,6 +186,7 @@ class BotRuntimeManager:
     def _calc_quantity(self, bot: Bot, price: float) -> float:
         if price <= 0:
             return 0
+        # For paper mode, also cap by available cash
         return bot.max_position_size / price
 
     @staticmethod

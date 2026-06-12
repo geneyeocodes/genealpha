@@ -32,13 +32,16 @@ async def create_bot(data: BotCreate, db: AsyncSession = Depends(get_db)):
     return bot
 
 
-@router.patch("/{bot_id}", response_model=BotResponse)
+@router.put("/{bot_id}", response_model=BotResponse)
 async def update_bot(bot_id: str, data: BotUpdate, db: AsyncSession = Depends(get_db)):
     bot = await db.get(Bot, bot_id)
     if not bot:
         raise HTTPException(status_code=404, detail="Bot not found")
-    for key, val in data.model_dump(exclude_unset=True).items():
-        setattr(bot, key, val)
+
+    update_data = data.model_dump(exclude_unset=True)
+    for field, value in update_data.items():
+        setattr(bot, field, value)
+
     await db.commit()
     await db.refresh(bot)
     return bot
@@ -76,11 +79,3 @@ async def stop_bot(bot_id: str, db: AsyncSession = Depends(get_db)):
     await db.commit()
     await db.refresh(bot)
     return bot
-
-
-@router.get("/{bot_id}/status")
-async def bot_status(bot_id: str):
-    return {
-        "bot_id": bot_id,
-        "runtime_status": runtime_manager.get_status(bot_id),
-    }

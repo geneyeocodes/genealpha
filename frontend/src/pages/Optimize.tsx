@@ -21,14 +21,12 @@ export default function Optimize({ scriptName, scriptParams: initialParams, onNa
   const [availableScripts, setAvailableScripts] = useState<StrategyScript[]>([]);
   const [scriptSpec, setScriptSpec] = useState<StrategyScript | null>(null);
 
-  const apiBase = import.meta.env.VITE_API_BASE || "http://localhost:8000/api/v1";
-
   useEffect(() => {
-    apiGet<{ scripts: StrategyScript[] }>("/strategies/scripts")
+    apiGet<StrategyScript[]>("/scripts")
       .then((data) => {
-        setAvailableScripts(data.scripts);
-        if (!scriptName && data.scripts.length > 0) {
-          setSelectedScript(data.scripts[0].name);
+        setAvailableScripts(data);
+        if (!scriptName && data.length > 0) {
+          setSelectedScript(data[0].name);
         }
       })
       .catch(() => {});
@@ -55,22 +53,13 @@ export default function Optimize({ scriptName, scriptParams: initialParams, onNa
     }, 500);
 
     try {
-      const res = await fetch(`${apiBase}/optimize/`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          script_name: selectedScript,
-          symbol,
-          total_trials: trials,
-          initial_capital: 10000,
-        }),
+      const result = await apiPost<OptimizationResult>("/scripts/optimize", {
+        script_name: selectedScript,
+        symbol,
+        total_trials: trials,
+        initial_capital: 10000,
       });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({ detail: res.statusText }));
-        throw new Error(err.detail || "Optimization failed");
-      }
-      const data: OptimizationResult = await res.json();
-      setResult(data);
+      setResult(result);
       setProgress(100);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Optimization failed");

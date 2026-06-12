@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
-import type { Bot } from "../types";
-import { apiGet, apiPost } from "../api/client";
+import type { Bot, PaperPortfolioState } from "../types";
+import { apiGet, apiPost, apiPut } from "../api/client";
 
 interface DeployProps {
   botId: string | null;
@@ -11,6 +11,7 @@ export default function Deploy({ botId }: DeployProps) {
   const [loading, setLoading] = useState(false);
   const [deploying, setDeploying] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [paperState, setPaperState] = useState<PaperPortfolioState | null>(null);
 
   useEffect(() => {
     if (!botId) return;
@@ -21,6 +22,17 @@ export default function Deploy({ botId }: DeployProps) {
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false));
   }, [botId]);
+
+  // Fetch paper portfolio state when bot is in paper mode
+  useEffect(() => {
+    if (!bot || bot.account_mode !== "paper") {
+      setPaperState(null);
+      return;
+    }
+    apiGet<PaperPortfolioState>(`/paper/portfolio/${bot.id}`)
+      .then(setPaperState)
+      .catch(() => setPaperState(null));
+  }, [bot?.account_mode, bot?.id]);
 
   const handleDeploy = async () => {
     if (!bot) return;
@@ -49,6 +61,28 @@ export default function Deploy({ botId }: DeployProps) {
       setError(e instanceof Error ? e.message : "Stop failed");
     } finally {
       setDeploying(false);
+    }
+  };
+
+  const handleAccountModeChange = async (mode: string) => {
+    if (!bot) return;
+    try {
+      await apiPut(`/bots/${bot.id}`, { account_mode: mode });
+      const updated = await apiGet<Bot>(`/bots/${bot.id}`);
+      setBot(updated);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Failed to update account mode");
+    }
+  };
+
+  const handleResetPaper = async () => {
+    if (!bot) return;
+    try {
+      await apiPost(`/paper/portfolio/${bot.id}/reset`);
+      const state = await apiGet<PaperPortfolioState>(`/paper/portfolio/${bot.id}`);
+      setPaperState(state);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Failed to reset portfolio");
     }
   };
 
@@ -82,7 +116,7 @@ export default function Deploy({ botId }: DeployProps) {
           <div className="text-[11px] font-semibold text-muted tracking-wider uppercase mb-2.5">Bot Configuration</div>
           <FieldGroup label="Bot Name" value={bot.name} />
           <FieldGroup label="Symbol" value={bot.symbol} />
-          <SelectGroup label="Account Mode" value={bot.account_mode} options={["paper", "live"]} />
+          <SelectGroup label="Account Mode" value={bot.account_mode} options={["paper", "live"]} onChange={handleAccountModeChange} />
           <SelectGroup label="Order Type" value={bot.order_type} options={["market", "limit", "moc"]} />
           <FieldGroup label="Max Position Size ($)" value={String(bot.max_position_size)} />
           <FieldGroup label="Max Daily Loss ($)" value={String(bot.max_daily_loss)} />
@@ -140,6 +174,67 @@ export default function Deploy({ botId }: DeployProps) {
           )}
         </div>
       </div>
+
+      {/* Paper Portfolio Panel */}
+      {bot.account_mode === "paper" && (
+        <div className="mt-3 bg-dark-800 border border-dark-600 rounded-xl p-3.5">
+          <div className="flex items-center justify-between mb-2.5">
+            <div className="text-[11px] font-semibold text-muted tracking-wider uppercase">Paper Portfolio</div>
+            <button onClick={handleResetPaper} className="text-[10px] font-medium px-2 py-1 rounded-lg border border-dark-600 bg-dark-700 text-text-dim hover:text-text transition-all">
+              ⟳ Reset
+            </button>
+          </div>
+          {paperState ? (
+            <div className="space-y-2">
+              <div className="flex gap-4 text-[10px]">
+                <span className="text-muted">
+                  Initial Balance: <strong className="text-text">${paperState.initial_balance.toLocaleString()}</strong>
+                </span>
+                <span className="text-muted">
+                  Cash: <strong className="text-text">${paperState.cash_balance.toLocaleString()}</strong>
+                </span>
+                <span className="text-muted">
+                  Equity: <strong className="text-text">${paperState.total_equity.toLocaleString()}</strong>
+                </span>
+                <span className="text-muted">
+                  Realized P&L: <strong className={paperState.realized_pnl >= 0 ? "text-accent" : "text-red"}>${paperState.realized_pnl.toLocaleString()}</strong>
+                </span>
+                <span className="text-muted">
+                  Trades: <strong className="text-text">{paperState.total_trades}</strong>
+                </span>
+              </div>
+              {paperState.open_positions.length > 0 && (
+                <div>
+                  <div className="text-[10px] font-medium text-muted mb-1">Open Positions</div>
+                  <div className="bg-dark-700 rounded-lg overflow-hidden">
+                    <table className="w-full text-[10px]">
+                      <thead>
+                        <tr className="text-muted border-b border-dark-600">
+                          <th className="text-left px-2.5 py-1.5">Symbol</th>
+                          <th className="text-right px-2.5 py-1.5">Quantity</th>
+                          <th className="text-right px-2.5 py-1.5">Avg Entry</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {paperState.open_positions.map((pos) => (
+                          <tr key={pos.symbol} className="border-b border-dark-600 last:border-0">
+                            <td className="px-2.5 py-1.5 text-text">{pos.symbol}</td>
+                            <td className="px-2.5 py-1.5 text-right text-text">{pos.quantity}</td>
+                            <td className="px-2.5 py-1.5 text-right text-text">${pos.avg_entry_price.toFixed(2)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="text-[11px] text-text-dim">Portfolio not yet initialized. Start the bot to begin paper trading.</div>
+          )}
+        </div>
+      )}
+
       {error && <div className="mt-2 text-[10px] text-red">{error}</div>}
     </div>
   );
@@ -154,12 +249,16 @@ function FieldGroup({ label, value }: { label: string; value: string }) {
   );
 }
 
-function SelectGroup({ label, value, options }: { label: string; value: string; options: string[] }) {
+function SelectGroup({ label, value, options, onChange }: { label: string; value: string; options: string[]; onChange?: (val: string) => void }) {
   return (
     <div className="mb-3 group">
       <div className="text-[10px] font-medium text-muted tracking-wider uppercase mb-1">{label}</div>
       <div className="relative">
-        <select value={value} className="w-full bg-dark-700 border border-dark-600 rounded-lg px-2.5 py-1.5 font-['JetBrains_Mono'] text-xs text-text outline-none appearance-none cursor-pointer focus:border-blue focus:shadow-[0_0_8px_#4e9eff30] transition-all">
+        <select
+          value={value}
+          onChange={(e) => onChange?.(e.target.value)}
+          className="w-full bg-dark-700 border border-dark-600 rounded-lg px-2.5 py-1.5 font-['JetBrains_Mono'] text-xs text-text outline-none appearance-none cursor-pointer focus:border-blue focus:shadow-[0_0_8px_#4e9eff30] transition-all"
+        >
           {options.map((opt) => (
             <option key={opt} value={opt}>
               {opt.charAt(0).toUpperCase() + opt.slice(1)}
