@@ -1,6 +1,1 @@
-backend/.env
-backend/genealpha.db
-
-__pycache__/
 .vscode/
-frontend/node_modules/
